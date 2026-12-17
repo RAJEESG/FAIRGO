@@ -1,0 +1,7 @@
+project_id = "fairgo"
+
+[functions.calculate-fare]
+verify_jwt = true
+
+[functions.calculate-trip]
+verify_jwt = true
