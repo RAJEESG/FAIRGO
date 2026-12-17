@@ -1,0 +1,9 @@
+FAIRGO PHASE 6
+Android APK build preparation
+
+Added:
+- .github/workflows/android-debug-apk.yml
+- docs/phase6/ANDROID_BUILD_GUIDE.md
+- docs/phase6/RELEASE_CHECKLIST.md
+
+No APK is included. Build using local Flutter SDK or GitHub Actions.
