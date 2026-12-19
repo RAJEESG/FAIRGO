@@ -26,10 +26,9 @@ class FairGoApp extends StatelessWidget {
   Widget build(BuildContext context) {
     final user = supabase.auth.currentUser;
 
-    final isFullyVerified = user != null &&
-        user.phoneConfirmedAt != null &&
-        user.emailConfirmedAt != null;
-
+    final isFullyVerified =
+    user != null && user.emailConfirmedAt != null;
+    
     return MaterialApp(
       title: 'FAIRGO',
       debugShowCheckedModeBanner: false,
