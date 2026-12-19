@@ -60,3 +60,14 @@ The Kerala fare register contains historical reference values only. They are not
 - Build and test release APK/AAB.
 
 Never put Supabase service-role keys in Flutter or React. Use only the anon key client-side.
+
+
+## Authentication update (2026-12-19)
+- Registration/login uses email OTP only (`OtpType.email`).
+- Mobile number is collected as an Indian E.164 number and saved to `profiles.phone`; no SMS/WhatsApp OTP is sent.
+- After successful email verification, the app upserts the user's own profile and opens the existing GPS trip/fare screen.
+- Configure Supabase Auth email template to display `{{ .Token }}` for a numeric OTP.
+- Set the real Supabase URL and anon key in `mobile/lib/config.dart` before building. Do not commit service-role keys.
+- `profiles` must contain `id`, `email`, and `phone`, with RLS policies allowing authenticated users to insert/update only their own row.
+
+This is a source package, not a signed release APK. Build verification must be run in GitHub Actions after pushing.
