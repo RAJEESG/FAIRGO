@@ -88,7 +88,10 @@ Deno.serve(async (req) => {
       });
     }
 
-    return new Response(null, { status: 200 });
+    return new Response(JSON.stringify({}), {
+  status: 200,
+  headers: { "Content-Type": "application/json" },
+});
   } catch (error) {
     console.error("Send SMS hook error:", error);
     return new Response("Invalid hook request or delivery error", {
