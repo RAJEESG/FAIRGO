@@ -1,0 +1,13 @@
+FAIRGO TEMPORARY TEST LOGIN
+
+This update removes email OTP and phone/WhatsApp OTP from the Flutter login screen.
+The user enters mobile number and email, then taps CONTINUE.
+
+IMPORTANT SUPABASE SETTING:
+Enable Anonymous Sign-Ins for the project:
+Supabase Dashboard -> Authentication -> Sign In / Providers (or Auth Providers) -> Anonymous Sign-Ins -> Enable.
+The exact menu label may vary by dashboard version.
+
+An anonymous Supabase session is used internally so existing trips.user_id and authenticated RLS policies can continue to work. The entered email and phone are stored in the profiles table. They are NOT verified. Use test details only until proper authentication is implemented.
+
+mobile/lib/config.dart is intentionally NOT included in this ZIP. Keep the existing file in the GitHub repository.

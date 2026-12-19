@@ -35,18 +35,22 @@ class AuthGate extends StatelessWidget {
   const AuthGate({super.key});
 
   @override
-  Widget build(BuildContext context) => StreamBuilder<AuthState>(
-        stream: supabase.auth.onAuthStateChange,
-        builder: (context, snapshot) {
-          final user = supabase.auth.currentUser;
-          if (user != null && user.emailConfirmedAt != null) {
-            return const HomePage();
-          }
-          return const LoginPage();
-        },
-      );
+  Widget build(BuildContext context) {
+    return StreamBuilder<AuthState>(
+      stream: supabase.auth.onAuthStateChange,
+      builder: (context, snapshot) {
+        if (supabase.auth.currentUser != null) {
+          return const HomePage();
+        }
+        return const LoginPage();
+      },
+    );
+  }
 }
 
+// TEMPORARY TEST LOGIN: phone and email are collected without OTP.
+// An anonymous Supabase session is created so existing trip RLS/user_id
+// logic can continue to work during testing.
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
   @override
@@ -56,8 +60,6 @@ class LoginPage extends StatefulWidget {
 class _LoginPageState extends State<LoginPage> {
   final email = TextEditingController();
   final phone = TextEditingController();
-  final otp = TextEditingController();
-  bool sent = false;
   bool busy = false;
   String message = '';
 
@@ -68,14 +70,17 @@ class _LoginPageState extends State<LoginPage> {
     return '+91$number';
   }
 
-  Future<void> sendOtp() async {
+  Future<void> continueAsGuest() async {
+    FocusScope.of(context).unfocus();
     setState(() {
       busy = true;
       message = '';
     });
+
     try {
       final mobile = normalizePhone(phone.text);
       final emailAddress = email.text.trim().toLowerCase();
+
       if (!RegExp(r'^\+91[6-9]\d{9}$').hasMatch(mobile)) {
         throw Exception('Enter a valid Indian mobile number.');
       }
@@ -83,49 +88,16 @@ class _LoginPageState extends State<LoginPage> {
         throw Exception('Enter a valid email address.');
       }
 
-      await supabase.auth.signInWithOtp(
-        email: emailAddress,
-        shouldCreateUser: true,
-        data: {'phone': mobile},
-      );
-
-      if (!mounted) return;
-      setState(() {
-        phone.text = mobile;
-        email.text = emailAddress;
-        sent = true;
-        message = 'Email OTP sent. Check your inbox and spam folder.';
-      });
-    } catch (e) {
-      if (mounted) setState(() => message = 'Could not send OTP: $e');
-    } finally {
-      if (mounted) setState(() => busy = false);
-    }
-  }
-
-  Future<void> verifyOtp() async {
-    setState(() {
-      busy = true;
-      message = '';
-    });
-    try {
-      final emailAddress = email.text.trim().toLowerCase();
-      final mobile = normalizePhone(phone.text);
-      final token = otp.text.trim();
-      if (!RegExp(r'^\d{6}$').hasMatch(token)) {
-        throw Exception('Enter the 6-digit email OTP.');
-      }
-
-      final response = await supabase.auth.verifyOTP(
-        email: emailAddress,
-        token: token,
-        type: OtpType.email,
+      // Create a temporary anonymous session; no email/SMS/WhatsApp OTP.
+      final response = await supabase.auth.signInAnonymously(
+        data: {'email': emailAddress, 'phone': mobile},
       );
       final user = response.user;
-      if (user == null || user.emailConfirmedAt == null) {
-        throw Exception('Email verification was not completed.');
+      if (user == null) {
+        throw Exception('Could not create a temporary test session.');
       }
 
+      // Keep the supplied contact details in the user's profile for testing.
       await supabase.from('profiles').upsert({
         'id': user.id,
         'email': emailAddress,
@@ -138,7 +110,10 @@ class _LoginPageState extends State<LoginPage> {
         MaterialPageRoute(builder: (_) => const HomePage()),
       );
     } catch (e) {
-      if (mounted) setState(() => message = 'Verification failed: $e');
+      if (mounted) {
+        setState(() => message =
+            'Could not continue: $e\nCheck that Anonymous Sign-ins are enabled in Supabase.');
+      }
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -148,7 +123,6 @@ class _LoginPageState extends State<LoginPage> {
   void dispose() {
     email.dispose();
     phone.dispose();
-    otp.dispose();
     super.dispose();
   }
 
@@ -172,7 +146,7 @@ class _LoginPageState extends State<LoginPage> {
                 const SizedBox(height: 28),
                 TextField(
                   controller: phone,
-                  enabled: !sent && !busy,
+                  enabled: !busy,
                   keyboardType: TextInputType.phone,
                   decoration: const InputDecoration(
                     labelText: 'Mobile number',
@@ -184,7 +158,7 @@ class _LoginPageState extends State<LoginPage> {
                 const SizedBox(height: 12),
                 TextField(
                   controller: email,
-                  enabled: !sent && !busy,
+                  enabled: !busy,
                   keyboardType: TextInputType.emailAddress,
                   decoration: const InputDecoration(
                     labelText: 'Email address',
@@ -192,42 +166,22 @@ class _LoginPageState extends State<LoginPage> {
                     border: OutlineInputBorder(),
                   ),
                 ),
-                if (sent) ...[
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: otp,
-                    keyboardType: TextInputType.number,
-                    maxLength: 6,
-                    decoration: const InputDecoration(
-                      labelText: 'Email OTP',
-                      prefixIcon: Icon(Icons.lock),
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                ],
                 const SizedBox(height: 16),
                 FilledButton(
-                  onPressed: busy ? null : (sent ? verifyOtp : sendOtp),
-                  child: Text(busy
-                      ? 'Please wait...'
-                      : sent
-                          ? 'Verify Email & Continue'
-                          : 'Send Email OTP'),
+                  onPressed: busy ? null : continueAsGuest,
+                  child: Text(busy ? 'Please wait...' : 'CONTINUE'),
                 ),
-                if (sent)
-                  TextButton(
-                    onPressed: busy ? null : sendOtp,
-                    child: const Text('Resend Email OTP'),
-                  ),
                 if (message.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 12),
-                    child: Text(message, textAlign: TextAlign.center),
+                    child: Text(message,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: Colors.red)),
                   ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
                 const Text(
-                  'Email verification is required. Mobile number is collected '
-                  'and saved, but is not OTP verified.',
+                  'Temporary test login. No OTP or contact verification. '
+                  'Please use test contact details only.',
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 12, color: Colors.grey),
                 ),
